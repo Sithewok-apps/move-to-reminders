@@ -1,0 +1,16 @@
+name: TestFlight
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ship:
+    uses: Sithewok-apps/ios-pipeline/.github/workflows/testflight.yml@main
+    with:
+      app_identifier: com.sithewok.movetoreminders
+      app_name: Move to Reminders
+      xcode_project: MoveToReminders.xcodeproj
+      scheme: MoveToReminders
+      target: MoveToReminders
+      generate_command: brew install xcodegen && xcodegen generate
+    secrets: inherit
