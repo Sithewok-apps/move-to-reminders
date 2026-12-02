@@ -3,7 +3,7 @@ name: TestFlight
 on:
   workflow_dispatch:
   push:
-    tags: ['build-*']   # pushing a build-N tag starts a TestFlight build
+    branches: [testflight]   # pushing main to the testflight branch starts a TestFlight build
 
 jobs:
   ship:
