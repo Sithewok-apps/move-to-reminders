@@ -1,3 +1,4 @@
+import AuthenticationServices
 import EventKit
 import SwiftUI
 
@@ -28,6 +29,8 @@ final class MoveModel: ObservableObject {
     @Published var progress = ""
     @Published var error: String?
     @Published var finished: String?
+    /// True while showing built-in sample lists instead of a Microsoft account.
+    @Published var isSample = false
     private var loadID = UUID()
 
     static let freeLimit = 50
@@ -50,11 +53,22 @@ final class MoveModel: ObservableObject {
             }
             guard loadID == id else { return }
             rows = out
+            isSample = false
             selected = selected.intersection(out.map(\.id))
         } catch {
             guard loadID == id else { return }
             self.error = error.localizedDescription
         }
+    }
+
+    /// Show built-in sample lists, so the app can be tried without signing in.
+    func loadSample() {
+        loadID = UUID()
+        loading = false
+        error = nil
+        rows = Sample.rows()
+        selected = Set(rows.map(\.id))
+        isSample = true
     }
 
     func newCount(_ row: ListRow, writer: RemindersWriter) -> Int {
@@ -81,10 +95,11 @@ final class MoveModel: ObservableObject {
         defer { working = false; progress = "" }
         var total = 0
         var capped = false
+        let unlimited = isPro || isSample   // sample lists never use up the free allowance
         do {
             for row in rows where selected.contains(row.id) {
                 var tasks = writer.newTasks(row.tasks, includeCompleted: includeCompleted)
-                if !isPro {
+                if !unlimited {
                     if let free = freeListID, free != row.id { capped = true; continue }
                     let left = max(0, Self.freeLimit - freeUsed)
                     if tasks.count > left { tasks = Array(tasks.prefix(left)); capped = true }
@@ -95,7 +110,7 @@ final class MoveModel: ObservableObject {
                 let added = try await writer.copy(tasks, from: row.list) { n in
                     self.progress = "\(name): \(n) of \(tasks.count)"
                 }
-                if !isPro { defaults.set(freeUsed + added, forKey: "freeUsed") }
+                if !unlimited { defaults.set(freeUsed + added, forKey: "freeUsed") }
                 total += added
             }
             var text = total == 1 ? "Moved 1 task to Reminders." : "Moved \(total) tasks to Reminders."
@@ -123,6 +138,7 @@ struct MoveView: View {
                     step(1, "Sign in to Microsoft", done: auth.isSignedIn) {
                         Task {
                             do { try await auth.signIn(); await model.load(auth: auth) }
+                            catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {}   // user closed the sheet
                             catch { model.error = error.localizedDescription }
                         }
                     }
@@ -133,11 +149,14 @@ struct MoveView: View {
                             }
                         }
                     }
+                    if !auth.isSignedIn && !model.isSample {
+                        Button("Try it with sample lists") { model.loadSample() }
+                    }
                 } footer: {
                     Text("Read-only: your To Do lists aren't changed. Everything happens on this device; nothing is sent to us.")
                 }
 
-                if auth.isSignedIn { listsSection }
+                if auth.isSignedIn || model.isSample { listsSection }
 
                 Section {
                     if store.isPro {
@@ -145,7 +164,7 @@ struct MoveView: View {
                     } else {
                         Button { showUnlock = true } label: { Label("Unlock Pro: move every list", systemImage: "lock.open") }
                     }
-                    if auth.isSignedIn { Button("Sign out of Microsoft", role: .destructive) { auth.signOut(); model.rows = [] } }
+                    if auth.isSignedIn { Button("Sign out of Microsoft", role: .destructive) { auth.signOut(); model.rows = []; model.isSample = false } }
                     Button("Forget what was moved") { confirmForget = true }
                 } footer: {
                     Text("Moved tasks are remembered, so you can run this again later and only new tasks come over. Steps become a checklist in the reminder's notes. Files and categories aren't moved.")
@@ -206,7 +225,8 @@ struct MoveView: View {
         } header: {
             Text("3. Pick lists to move")
         } footer: {
-            if !store.isPro { Text("Free: one list, up to \(MoveModel.freeLimit) tasks.") }
+            if model.isSample && !auth.isSignedIn { Text("These are sample lists. Sign in to Microsoft to move your own.") }
+            else if !store.isPro { Text("Free: one list, up to \(MoveModel.freeLimit) tasks.") }
         }
     }
 
