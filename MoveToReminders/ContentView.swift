@@ -61,6 +61,20 @@ final class MoveModel: ObservableObject {
         writer.newTasks(row.tasks, includeCompleted: includeCompleted).count
     }
 
+    /// Short status shown next to a list.
+    func status(_ row: ListRow, writer: RemindersWriter) -> String {
+        let count = newCount(row, writer: writer)
+        if count > 0 { return "\(count) to move" }
+        if row.tasks.isEmpty { return "empty" }
+        if !includeCompleted && row.tasks.allSatisfy(\.isCompleted) { return "only completed tasks" }
+        return "all moved"
+    }
+
+    /// How many tasks the current selection would move.
+    func selectedCount(writer: RemindersWriter) -> Int {
+        rows.filter { selected.contains($0.id) }.reduce(0) { $0 + newCount($1, writer: writer) }
+    }
+
     func move(writer: RemindersWriter, isPro: Bool) async {
         working = true
         error = nil
@@ -173,7 +187,7 @@ struct MoveView: View {
                             .foregroundStyle(model.selected.contains(row.id) ? Color.accentColor : .secondary)
                         Text(row.list.wellknownListName == "defaultList" ? "Tasks" : row.list.displayName).foregroundStyle(.primary)
                         Spacer()
-                        Text(count == 0 ? "all moved" : "\(count) to move").foregroundStyle(.secondary).font(.subheadline)
+                        Text(model.status(row, writer: writer)).foregroundStyle(.secondary).font(.subheadline)
                     }
                 }
                 .disabled(count == 0)
@@ -188,7 +202,7 @@ struct MoveView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .disabled(model.selected.isEmpty || !writer.hasAccess || model.working || model.loading)
+            .disabled(model.selectedCount(writer: writer) == 0 || !writer.hasAccess || model.working || model.loading)
         } header: {
             Text("3. Pick lists to move")
         } footer: {
