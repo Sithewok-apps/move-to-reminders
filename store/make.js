@@ -25,3 +25,4 @@ const shots = [
   }
   await browser.close();
 })();
+// App Store Connect's main iPhone slot ("medium display") wants 1206x2622: resize store-N.png to store-medium-N.png with PIL.
