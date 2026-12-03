@@ -265,6 +265,7 @@ struct UnlockView: View {
                         Text("Unlock for \(product.displayPrice)").bold().frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent).controlSize(.large)
+                    .disabled(store.buying)
                 } else {
                     ProgressView("Connecting to the App Store…")
                 }

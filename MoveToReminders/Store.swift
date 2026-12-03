@@ -10,6 +10,8 @@ final class Store: ObservableObject {
     @Published private(set) var product: Product?
     @Published private(set) var isPro = false
     @Published var message: String?
+    /// True while a purchase is in progress, so a second tap can't start another one.
+    @Published private(set) var buying = false
     private var updates: Task<Void, Never>?
 
     init() {
@@ -45,7 +47,9 @@ final class Store: ObservableObject {
     }
 
     func buy() async {
-        guard let product else { return }
+        guard let product, !buying else { return }
+        buying = true
+        defer { buying = false }
         do {
             switch try await product.purchase() {
             case .success(let result):
