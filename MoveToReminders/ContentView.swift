@@ -255,7 +255,7 @@ struct UnlockView: View {
                     Label("Move every list, not just one", systemImage: "list.bullet")
                     Label("No task limit", systemImage: "infinity")
                     Label("Run it again any time for new tasks", systemImage: "arrow.clockwise")
-                    Label("One-time purchase, no subscription", systemImage: "checkmark.seal")
+                    Label("Pay once, no subscription", systemImage: "checkmark.seal")
                 }
                 Spacer()
                 if store.isPro {
